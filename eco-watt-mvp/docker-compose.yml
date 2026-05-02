@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: ecowatt_db
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - ecowatt_net
+
+  backend:
+    build:
+      context: ./backend
+    container_name: ecowatt_backend
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    networks:
+      - ecowatt_net
+
+volumes:
+  db_data:
+
+networks:
+  ecowatt_net:
+    driver: bridge

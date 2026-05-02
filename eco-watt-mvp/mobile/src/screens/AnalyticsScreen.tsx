@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -21,32 +21,56 @@ import Colors from "../theme/colors";
 
 const recommendations = [
   {
+    id: 1,
     title: "Проверить водяной узел",
     description:
       "Система обнаружила ночной расход воды. Возможна скрытая утечка.",
-    saving: "38 000 ₸",
+    saving: 38000,
     priority: "Высокий",
-    icon: <Droplet color={Colors.info} size={22} />,
+    iconType: "water",
   },
   {
+    id: 2,
     title: "Отключать оборудование после закрытия",
     description:
       "Кухонная линия продолжает потреблять энергию после окончания смены.",
-    saving: "72 000 ₸",
+    saving: 72000,
     priority: "Высокий",
-    icon: <Zap color={Colors.warning} size={22} />,
+    iconType: "electricity",
   },
   {
+    id: 3,
     title: "Снизить яркость холлов",
     description:
       "Уменьшение яркости на 15% в дневное время снизит расход без потери комфорта.",
-    saving: "45 000 ₸",
+    saving: 45000,
     priority: "Средний",
-    icon: <Lightbulb color={Colors.success} size={22} />,
+    iconType: "light",
   },
 ];
 
+const formatKzt = (value: number) =>
+  `${Math.round(value).toLocaleString("ru-RU")} ₸`;
+
 export default function AnalyticsScreen() {
+  const [appliedIds, setAppliedIds] = useState<number[]>([]);
+  const [notice, setNotice] = useState("");
+
+  const totalSaving = recommendations.reduce((sum, item) => sum + item.saving, 0);
+  const appliedSaving = recommendations
+    .filter((item) => appliedIds.includes(item.id))
+    .reduce((sum, item) => sum + item.saving, 0);
+
+  const applyRecommendation = (id: number, saving: number) => {
+    if (appliedIds.includes(id)) {
+      setNotice("Эта рекомендация уже применена.");
+      return;
+    }
+
+    setAppliedIds((prev) => [...prev, id]);
+    setNotice(`Рекомендация применена. Потенциальная экономия: ${formatKzt(saving)}.`);
+  };
+
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <View style={styles.header}>
@@ -62,11 +86,13 @@ export default function AnalyticsScreen() {
         </View>
       </View>
 
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
       <View style={styles.resultCard}>
         <View style={styles.resultTop}>
           <View>
             <Text style={styles.resultLabel}>Потенциальная экономия</Text>
-            <Text style={styles.resultValue}>155 000 ₸</Text>
+            <Text style={styles.resultValue}>{formatKzt(totalSaving)}</Text>
           </View>
 
           <View style={styles.resultIcon}>
@@ -75,8 +101,16 @@ export default function AnalyticsScreen() {
         </View>
 
         <Text style={styles.resultText}>
-          Система нашла 3 зоны перерасхода. Если применить рекомендации,
-          объект может снизить расходы на 12–18%.
+          Система нашла {recommendations.length} зоны перерасхода. Если применить
+          рекомендации, объект может снизить расходы на 12–18%.
+        </Text>
+      </View>
+
+      <View style={styles.appliedCard}>
+        <Text style={styles.appliedLabel}>Уже применено в demo-режиме</Text>
+        <Text style={styles.appliedValue}>{formatKzt(appliedSaving)}</Text>
+        <Text style={styles.appliedText}>
+          Это демонстрационный расчёт результата после внедрения рекомендаций.
         </Text>
       </View>
 
@@ -103,41 +137,50 @@ export default function AnalyticsScreen() {
 
       <Text style={styles.sectionTitle}>Рекомендации</Text>
 
-      {recommendations.map((item, index) => (
-        <View key={index} style={styles.recommendationCard}>
-          <View style={styles.recommendationTop}>
-            <View style={styles.recIcon}>{item.icon}</View>
+      {recommendations.map((item) => {
+        const applied = appliedIds.includes(item.id);
 
-            <View style={styles.recContent}>
-              <Text style={styles.recTitle}>{item.title}</Text>
-              <Text style={styles.recDescription}>{item.description}</Text>
+        return (
+          <View key={item.id} style={styles.recommendationCard}>
+            <View style={styles.recommendationTop}>
+              <View style={styles.recIcon}>{getIcon(item.iconType)}</View>
+
+              <View style={styles.recContent}>
+                <Text style={styles.recTitle}>{item.title}</Text>
+                <Text style={styles.recDescription}>{item.description}</Text>
+              </View>
             </View>
+
+            <View style={styles.recFooter}>
+              <View>
+                <Text style={styles.savingLabel}>Экономия</Text>
+                <Text style={styles.savingValue}>{formatKzt(item.saving)}</Text>
+              </View>
+
+              <View style={styles.priorityChip}>
+                <Text style={styles.priorityText}>{item.priority}</Text>
+              </View>
+            </View>
+
+            <Pressable
+              style={[styles.applyButton, applied && styles.appliedButton]}
+              onPress={() => applyRecommendation(item.id, item.saving)}
+            >
+              <CheckCircle2 color="#fff" size={18} />
+              <Text style={styles.applyButtonText}>
+                {applied ? "Применено" : "Применить рекомендацию"}
+              </Text>
+            </Pressable>
           </View>
-
-          <View style={styles.recFooter}>
-            <View>
-              <Text style={styles.savingLabel}>Экономия</Text>
-              <Text style={styles.savingValue}>{item.saving}</Text>
-            </View>
-
-            <View style={styles.priorityChip}>
-              <Text style={styles.priorityText}>{item.priority}</Text>
-            </View>
-          </View>
-
-          <Pressable style={styles.applyButton}>
-            <CheckCircle2 color="#fff" size={18} />
-            <Text style={styles.applyButtonText}>Применить рекомендацию</Text>
-          </Pressable>
-        </View>
-      ))}
+        );
+      })}
 
       <View style={styles.ecoCard}>
         <View style={styles.ecoIcon}>
           <Flame color="#fff" size={22} />
         </View>
 
-        <View>
+        <View style={styles.ecoTextBlock}>
           <Text style={styles.ecoTitle}>Результат месяца</Text>
           <Text style={styles.ecoText}>
             Уже сэкономлено 128 400 ₸ и снижено CO₂ на 15 кг.
@@ -146,6 +189,12 @@ export default function AnalyticsScreen() {
       </View>
     </ScrollView>
   );
+}
+
+function getIcon(type: string) {
+  if (type === "water") return <Droplet color={Colors.info} size={22} />;
+  if (type === "electricity") return <Zap color={Colors.warning} size={22} />;
+  return <Lightbulb color={Colors.success} size={22} />;
 }
 
 function ChartRow({
@@ -214,6 +263,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  notice: {
+    backgroundColor: "#EAF2FF",
+    color: Colors.primary,
+    padding: 12,
+    borderRadius: 16,
+    marginBottom: 14,
+    fontWeight: "700",
+  },
   resultCard: {
     backgroundColor: "#083F36",
     borderRadius: 28,
@@ -246,6 +303,29 @@ const styles = StyleSheet.create({
     marginTop: 16,
     color: "#DDF7EF",
     lineHeight: 21,
+    fontWeight: "600",
+  },
+  appliedCard: {
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    padding: 18,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#CFEFE1",
+  },
+  appliedLabel: {
+    color: "#6B7C93",
+    fontWeight: "700",
+  },
+  appliedValue: {
+    marginTop: 6,
+    fontSize: 28,
+    fontWeight: "900",
+    color: Colors.success,
+  },
+  appliedText: {
+    marginTop: 6,
+    color: "#6B7C93",
     fontWeight: "600",
   },
   chartCard: {
@@ -398,6 +478,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  appliedButton: {
+    backgroundColor: "#7A8AA0",
+  },
   applyButtonText: {
     marginLeft: 8,
     color: "#fff",
@@ -420,6 +503,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginRight: 14,
+  },
+  ecoTextBlock: {
+    flex: 1,
   },
   ecoTitle: {
     fontSize: 17,

@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import {
@@ -70,6 +71,22 @@ export default function ObjectsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const [objects, setObjects] = useState<ObjectItem[]>([]);
   const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+
+  const filteredObjects = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    if (!query) return objects;
+
+    return objects.filter((item) => {
+      return (
+        item.name.toLowerCase().includes(query) ||
+        item.address.toLowerCase().includes(query) ||
+        item.object_type.toLowerCase().includes(query) ||
+        item.status.toLowerCase().includes(query)
+      );
+    });
+  }, [objects, search]);
 
   const loadObjects = async () => {
     try {
@@ -97,9 +114,9 @@ export default function ObjectsScreen() {
           </Text>
         </View>
 
-        <View style={styles.searchButton}>
+        <Pressable style={styles.searchButton} onPress={loadObjects}>
           <Search color={Colors.success} size={22} />
-        </View>
+        </Pressable>
       </View>
 
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
@@ -120,16 +137,29 @@ export default function ObjectsScreen() {
         </View>
       </View>
 
-      {objects.length === 0 ? (
+      <View style={styles.searchBox}>
+        <Search color="#8BA0B8" size={18} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Поиск по объекту, адресу или статусу"
+          placeholderTextColor="#8BA0B8"
+          style={styles.searchInput}
+        />
+      </View>
+
+      {filteredObjects.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.emptyTitle}>Нет объектов</Text>
           <Text style={styles.emptyText}>
-            Нажмите POST /seed в Swagger, затем обновите экран.
+            {objects.length === 0
+              ? "Нажмите POST /seed в Swagger, затем обновите экран."
+              : "По вашему запросу ничего не найдено."}
           </Text>
         </View>
       ) : null}
 
-      {objects.map((item) => {
+      {filteredObjects.map((item) => {
         const color = getStatusColor(item.status);
 
         return (
@@ -428,6 +458,23 @@ const styles = StyleSheet.create({
     marginTop: 12,
     color: "#8BA0B8",
     fontSize: 12,
+    fontWeight: "700",
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#DDEFE6",
+  },
+  searchInput: {
+    flex: 1,
+    marginLeft: 10,
+    color: "#0B1B2B",
     fontWeight: "700",
   },
 });

@@ -24,10 +24,13 @@ import Colors from "../theme/colors";
 export default function ProfileScreen() {
   const [backendStatus, setBackendStatus] = useState("Не проверено");
   const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const checkBackend = async () => {
+    setLoading(true);
     try {
       const response = await api.get("/");
+
       if (response.data?.status === "ok") {
         setBackendStatus("Backend работает");
         setNotice("Соединение с FastAPI успешно.");
@@ -38,18 +41,43 @@ export default function ProfileScreen() {
     } catch (e) {
       setBackendStatus("Backend недоступен");
       setNotice("Проверьте Docker и API_URL.");
+    } finally {
+      setLoading(false);
     }
   };
 
   const restartDemo = async () => {
+    setLoading(true);
     try {
       await api.post("/seed");
       await api.post("/simulator/generate", null, {
         params: { scenario: "normal" },
       });
-      setNotice("Демо-данные обновлены.");
+
+      setBackendStatus("Демо обновлено");
+      setNotice("Демо-данные обновлены. Теперь откройте Главную и Объекты.");
     } catch (e) {
-      setNotice("Не удалось обновить демо-данные.");
+      setBackendStatus("Ошибка демо");
+      setNotice("Не удалось обновить демо-данные. Проверьте backend.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const simulateAccident = async () => {
+    setLoading(true);
+    try {
+      await api.post("/simulator/generate", null, {
+        params: { scenario: "water_leak" },
+      });
+
+      setBackendStatus("Авария создана");
+      setNotice("Создана demo-авария. Перейдите в Заявки и инциденты.");
+    } catch (e) {
+      setBackendStatus("Ошибка аварии");
+      setNotice("Не удалось создать demo-аварию.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -86,6 +114,7 @@ export default function ProfileScreen() {
           <View style={styles.statusIcon}>
             <Server color={Colors.success} size={22} />
           </View>
+
           <View style={styles.statusInfo}>
             <Text style={styles.statusTitle}>Backend status</Text>
             <Text style={styles.statusText}>{backendStatus}</Text>
@@ -97,9 +126,15 @@ export default function ProfileScreen() {
           <Text style={styles.urlText}>{API_URL}</Text>
         </View>
 
-        <Pressable style={styles.primaryButton} onPress={checkBackend}>
+        <Pressable
+          style={[styles.primaryButton, loading && styles.disabledButton]}
+          onPress={checkBackend}
+          disabled={loading}
+        >
           <CheckCircle2 color="#fff" size={18} />
-          <Text style={styles.primaryButtonText}>Проверить backend</Text>
+          <Text style={styles.primaryButtonText}>
+            {loading ? "Проверка..." : "Проверить backend"}
+          </Text>
         </Pressable>
       </View>
 
@@ -115,9 +150,24 @@ export default function ProfileScreen() {
         <DemoStep number="4" text="Откройте Аналитику и покажите рекомендации" />
         <DemoStep number="5" text="Перейдите в Объекты и откройте техкарту" />
 
-        <Pressable style={styles.secondaryButton} onPress={restartDemo}>
+        <Pressable
+          style={[styles.secondaryButton, loading && styles.disabledLightButton]}
+          onPress={restartDemo}
+          disabled={loading}
+        >
           <RefreshCcw color={Colors.success} size={18} />
-          <Text style={styles.secondaryButtonText}>Перезапустить демо</Text>
+          <Text style={styles.secondaryButtonText}>
+            {loading ? "Обновление..." : "Перезапустить демо"}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[styles.dangerButton, loading && styles.disabledButton]}
+          onPress={simulateAccident}
+          disabled={loading}
+        >
+          <ShieldCheck color="#fff" size={18} />
+          <Text style={styles.dangerButtonText}>Создать demo-аварию</Text>
         </Pressable>
       </View>
 
@@ -345,6 +395,26 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     color: Colors.success,
     fontWeight: "900",
+  },
+  dangerButton: {
+    marginTop: 10,
+    backgroundColor: Colors.danger,
+    borderRadius: 18,
+    paddingVertical: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dangerButtonText: {
+    marginLeft: 8,
+    color: "#fff",
+    fontWeight: "900",
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  disabledLightButton: {
+    opacity: 0.6,
   },
   infoCard: {
     backgroundColor: "#fff",

@@ -1,101 +1,233 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import {
   AlertTriangle,
+  CheckCircle2,
   Clock3,
   Droplet,
+  FileImage,
   Filter,
   MapPin,
+  X,
   Zap,
 } from "lucide-react-native";
 
 import Colors from "../theme/colors";
+import { api } from "../api/client";
 
-type TabType = "new" | "progress" | "done";
+type AlertItem = {
+  id: number;
+  object_id: number;
+  title: string;
+  description: string;
+  severity: string;
+  alert_type: string;
+  is_read: boolean;
+  created_at: string;
+};
 
-const incidents = [
-  {
-    id: "A-1024",
-    title: "Аномальный расход воды",
-    description: "Зафиксирован повышенный расход воды в подвале",
-    location: "Склад №4, секция B",
-    type: "Вода",
-    resource: "water",
-    severity: "critical",
-    time: "10:30",
-    timer: "01:24:12",
-  },
-  {
-    id: "A-1023",
-    title: "Скачок напряжения",
-    description: "Резкое изменение напряжения в сети",
-    location: "ЖК Премьера, подъезд 2",
-    type: "Электричество",
-    resource: "electricity",
-    severity: "critical",
-    time: "11:15",
-    timer: "00:45:30",
-  },
-  {
-    id: "A-1019",
-    title: "Оборудование после закрытия",
-    description: "Кухонное оборудование работает ночью",
-    location: "Кафе Асхат",
-    type: "Перерасход",
-    resource: "electricity",
-    severity: "warning",
-    time: "00:30",
-    timer: "02:10:03",
-  },
-];
+type WorkStatus = "new" | "progress" | "done";
+
+type IncidentItem = AlertItem & {
+  work_status: WorkStatus;
+  photo_uri?: string;
+  completed_at?: string;
+};
 
 export default function AlertsScreen() {
-  const [activeTab, setActiveTab] = useState<TabType>("new");
+  const [incidents, setIncidents] = useState<IncidentItem[]>([]);
+  const [activeTab, setActiveTab] = useState<WorkStatus>("new");
+  const [notice, setNotice] = useState("");
+  const [selectedIncident, setSelectedIncident] = useState<IncidentItem | null>(
+    null
+  );
+  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+
+  const loadAlerts = async () => {
+    try {
+      const response = await api.get<AlertItem[]>("/alerts");
+
+      setIncidents((prev) => {
+        const oldMap = new Map(prev.map((item) => [item.id, item]));
+
+        return response.data.map((item) => {
+          const old = oldMap.get(item.id);
+
+          return {
+            ...item,
+            work_status: old?.work_status || "new",
+            photo_uri: old?.photo_uri,
+            completed_at: old?.completed_at,
+          };
+        });
+      });
+
+      setNotice("");
+    } catch (e) {
+      setNotice("Не удалось загрузить заявки. Проверьте backend.");
+    }
+  };
+
+  useEffect(() => {
+    loadAlerts();
+  }, []);
+
+  const filteredIncidents = useMemo(() => {
+    return incidents.filter((item) => item.work_status === activeTab);
+  }, [incidents, activeTab]);
+
+  const counts = useMemo(() => {
+    return {
+      new: incidents.filter((item) => item.work_status === "new").length,
+      progress: incidents.filter((item) => item.work_status === "progress")
+        .length,
+      done: incidents.filter((item) => item.work_status === "done").length,
+    };
+  }, [incidents]);
+
+  const acceptIncident = (id: number) => {
+    setIncidents((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, work_status: "progress" } : item
+      )
+    );
+
+    setActiveTab("progress");
+    setNotice(`Заявка #${id} принята в работу.`);
+  };
+
+  const openCompleteModal = (incident: IncidentItem) => {
+    setSelectedIncident(incident);
+    setSelectedPhoto(incident.photo_uri || null);
+  };
+
+  const pickPhoto = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!permission.granted) {
+      setNotice("Нет доступа к галерее.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.7,
+    });
+
+    if (!result.canceled) {
+      setSelectedPhoto(result.assets[0].uri);
+    }
+  };
+
+  const completeIncident = () => {
+    if (!selectedIncident) return;
+
+    if (!selectedPhoto) {
+      setNotice("Сначала прикрепите фотоотчёт.");
+      return;
+    }
+
+    setIncidents((prev) =>
+      prev.map((item) =>
+        item.id === selectedIncident.id
+          ? {
+              ...item,
+              work_status: "done",
+              photo_uri: selectedPhoto,
+              completed_at: new Date().toISOString(),
+            }
+          : item
+      )
+    );
+
+    setNotice(`Заявка #${selectedIncident.id} завершена с фотоотчётом.`);
+    setSelectedIncident(null);
+    setSelectedPhoto(null);
+    setActiveTab("done");
+  };
+
+  const openReport = (incident: IncidentItem) => {
+    setSelectedIncident(incident);
+    setSelectedPhoto(incident.photo_uri || null);
+  };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Заявки и инциденты</Text>
-          <Text style={styles.subtitle}>Управление авариями и работами</Text>
+    <View style={styles.wrapper}>
+      <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.title}>Заявки и инциденты</Text>
+            <Text style={styles.subtitle}>Управление авариями и работами</Text>
+          </View>
+
+          <Pressable style={styles.filterButton} onPress={loadAlerts}>
+            <Filter color={Colors.success} size={22} />
+          </Pressable>
         </View>
 
-        <View style={styles.filterButton}>
-          <Filter color={Colors.success} size={22} />
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+        <View style={styles.tabs}>
+          <TabButton
+            label="Новые"
+            count={counts.new}
+            active={activeTab === "new"}
+            onPress={() => setActiveTab("new")}
+          />
+          <TabButton
+            label="В работе"
+            count={counts.progress}
+            active={activeTab === "progress"}
+            onPress={() => setActiveTab("progress")}
+          />
+          <TabButton
+            label="Завершённые"
+            count={counts.done}
+            active={activeTab === "done"}
+            onPress={() => setActiveTab("done")}
+          />
         </View>
-      </View>
 
-      <View style={styles.tabs}>
-        <TabButton
-          label="Новые"
-          count={3}
-          active={activeTab === "new"}
-          onPress={() => setActiveTab("new")}
-        />
-        <TabButton
-          label="В работе"
-          count={2}
-          active={activeTab === "progress"}
-          onPress={() => setActiveTab("progress")}
-        />
-        <TabButton
-          label="Завершённые"
-          count={2}
-          active={activeTab === "done"}
-          onPress={() => setActiveTab("done")}
-        />
-      </View>
+        {filteredIncidents.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Заявок нет</Text>
+            <Text style={styles.emptyText}>
+              На главной нажмите «Смоделировать аварию» или обновите список.
+            </Text>
+          </View>
+        ) : null}
 
-      {incidents.map((item) => (
-        <IncidentCard key={item.id} item={item} activeTab={activeTab} />
-      ))}
-    </ScrollView>
+        {filteredIncidents.map((item) => (
+          <IncidentCard
+            key={item.id}
+            item={item}
+            onAccept={() => acceptIncident(item.id)}
+            onComplete={() => openCompleteModal(item)}
+            onReport={() => openReport(item)}
+          />
+        ))}
+      </ScrollView>
+
+      <CompleteModal
+        incident={selectedIncident}
+        selectedPhoto={selectedPhoto}
+        onClose={() => {
+          setSelectedIncident(null);
+          setSelectedPhoto(null);
+        }}
+        onPickPhoto={pickPhoto}
+        onComplete={completeIncident}
+      />
+    </View>
   );
 }
 
@@ -118,6 +250,7 @@ function TabButton({
       <Text style={[styles.tabText, active && styles.activeTabText]}>
         {label}
       </Text>
+
       <View style={[styles.tabCount, active && styles.activeTabCount]}>
         <Text style={[styles.tabCountText, active && styles.activeTabCountText]}>
           {count}
@@ -129,19 +262,38 @@ function TabButton({
 
 function IncidentCard({
   item,
-  activeTab,
+  onAccept,
+  onComplete,
+  onReport,
 }: {
-  item: any;
-  activeTab: TabType;
+  item: IncidentItem;
+  onAccept: () => void;
+  onComplete: () => void;
+  onReport: () => void;
 }) {
   const isCritical = item.severity === "critical";
   const color = isCritical ? Colors.danger : Colors.warning;
+
+  const actionText =
+    item.work_status === "new"
+      ? "Принять в работу"
+      : item.work_status === "progress"
+      ? "Завершить с фотоотчётом"
+      : "Открыть отчёт";
+
+  const handleAction =
+    item.work_status === "new"
+      ? onAccept
+      : item.work_status === "progress"
+      ? onComplete
+      : onReport;
 
   return (
     <View style={[styles.incidentCard, { borderColor: `${color}88` }]}>
       <View style={styles.incidentTop}>
         <View style={styles.idRow}>
           <Text style={styles.incidentId}>#{item.id}</Text>
+
           <View style={[styles.severityChip, { backgroundColor: `${color}18` }]}>
             <AlertTriangle color={color} size={13} />
             <Text style={[styles.severityText, { color }]}>
@@ -151,12 +303,12 @@ function IncidentCard({
         </View>
 
         <View style={styles.resourceChip}>
-          {item.resource === "water" ? (
+          {item.alert_type === "leak" ? (
             <Droplet color={Colors.primary} size={15} />
           ) : (
             <Zap color={Colors.warning} size={15} />
           )}
-          <Text style={styles.resourceText}>{item.type}</Text>
+          <Text style={styles.resourceText}>{formatAlertType(item.alert_type)}</Text>
         </View>
       </View>
 
@@ -165,37 +317,123 @@ function IncidentCard({
 
       <View style={styles.metaRow}>
         <MapPin color="#8BA0B8" size={15} />
-        <Text style={styles.metaText}>{item.location}</Text>
+        <Text style={styles.metaText}>Объект #{item.object_id}</Text>
       </View>
 
       <View style={styles.timeRow}>
         <View style={styles.timerBlock}>
-          <Clock3 color={Colors.success} size={15} />
-          <Text style={styles.timerText}>{item.timer}</Text>
+          {item.work_status === "done" ? (
+            <CheckCircle2 color={Colors.success} size={15} />
+          ) : (
+            <Clock3 color={Colors.success} size={15} />
+          )}
+          <Text style={styles.timerText}>{formatWorkStatus(item.work_status)}</Text>
         </View>
 
-        <Text style={styles.timeText}>{item.time}</Text>
+        <Text style={styles.timeText}>
+          {new Date(item.created_at).toLocaleString("ru-RU")}
+        </Text>
       </View>
+
+      {item.work_status === "done" && item.photo_uri ? (
+        <View style={styles.reportBadge}>
+          <FileImage color={Colors.success} size={15} />
+          <Text style={styles.reportBadgeText}>Фотоотчёт прикреплён</Text>
+        </View>
+      ) : null}
 
       <Pressable
         style={[
           styles.actionButton,
-          activeTab === "done" && styles.doneButton,
+          item.work_status === "done" && styles.doneButton,
         ]}
+        onPress={handleAction}
       >
-        <Text style={styles.actionButtonText}>
-          {activeTab === "new"
-            ? "Принять в работу"
-            : activeTab === "progress"
-            ? "Завершить с фотоотчётом"
-            : "Открыть отчёт"}
-        </Text>
+        <Text style={styles.actionButtonText}>{actionText}</Text>
       </Pressable>
     </View>
   );
 }
 
+function CompleteModal({
+  incident,
+  selectedPhoto,
+  onClose,
+  onPickPhoto,
+  onComplete,
+}: {
+  incident: IncidentItem | null;
+  selectedPhoto: string | null;
+  onClose: () => void;
+  onPickPhoto: () => void;
+  onComplete: () => void;
+}) {
+  const isDone = incident?.work_status === "done";
+
+  return (
+    <Modal visible={!!incident} transparent animationType="fade">
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalCard}>
+          <Pressable style={styles.closeButton} onPress={onClose}>
+            <X color="#6B7C93" size={20} />
+          </Pressable>
+
+          <Text style={styles.modalTitle}>
+            {isDone ? "Фотоотчёт заявки" : "Завершить заявку"}
+          </Text>
+
+          <Text style={styles.modalText}>
+            {incident
+              ? `Заявка #${incident.id}: ${incident.title}`
+              : "Заявка не выбрана"}
+          </Text>
+
+          <Pressable style={styles.photoBox} onPress={onPickPhoto}>
+            {selectedPhoto ? (
+              <Image source={{ uri: selectedPhoto }} style={styles.photo} />
+            ) : (
+              <>
+                <FileImage color="#8BA0B8" size={34} />
+                <Text style={styles.photoText}>Прикрепить фотоотчёт</Text>
+              </>
+            )}
+          </Pressable>
+
+          {!isDone ? (
+            <Pressable style={styles.completeButton} onPress={onComplete}>
+              <CheckCircle2 color="#fff" size={18} />
+              <Text style={styles.completeButtonText}>Завершить заявку</Text>
+            </Pressable>
+          ) : null}
+
+          <Pressable style={styles.cancelButton} onPress={onClose}>
+            <Text style={styles.cancelButtonText}>Закрыть</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function formatAlertType(type: string) {
+  if (type === "leak") return "Вода";
+  if (type === "equipment") return "Оборудование";
+  if (type === "budget") return "Бюджет";
+  if (type === "power") return "Электричество";
+  return "Событие";
+}
+
+function formatWorkStatus(status: WorkStatus) {
+  if (status === "new") return "Новая заявка";
+  if (status === "progress") return "В работе";
+  return "Завершено";
+}
+
 const styles = StyleSheet.create({
+  wrapper: {
+    flex: 1,
+    backgroundColor: "#EEF9F3",
+  },
   page: {
     flex: 1,
     backgroundColor: "#EEF9F3",
@@ -228,6 +466,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  notice: {
+    backgroundColor: "#EAF2FF",
+    color: Colors.primary,
+    padding: 12,
+    borderRadius: 16,
+    marginBottom: 14,
+    fontWeight: "700",
+  },
   tabs: {
     flexDirection: "row",
     marginBottom: 18,
@@ -237,7 +483,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#fff",
     paddingVertical: 14,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 18,
     marginRight: 8,
   },
@@ -247,16 +493,17 @@ const styles = StyleSheet.create({
   tabText: {
     fontWeight: "900",
     color: "#5E6F86",
+    fontSize: 12,
   },
   activeTabText: {
     color: "#fff",
   },
   tabCount: {
-    marginLeft: 8,
+    marginLeft: 7,
     backgroundColor: "#E0E8EF",
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -266,10 +513,26 @@ const styles = StyleSheet.create({
   tabCountText: {
     fontWeight: "900",
     color: "#5E6F86",
-    fontSize: 12,
+    fontSize: 11,
   },
   activeTabCountText: {
     color: "#fff",
+  },
+  emptyCard: {
+    backgroundColor: "#fff",
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontWeight: "900",
+    fontSize: 17,
+    color: "#0B1B2B",
+  },
+  emptyText: {
+    marginTop: 6,
+    color: "#6B7C93",
+    lineHeight: 20,
   },
   incidentCard: {
     backgroundColor: "#fff",
@@ -364,6 +627,21 @@ const styles = StyleSheet.create({
   timeText: {
     color: "#6B7C93",
     fontWeight: "800",
+    fontSize: 12,
+  },
+  reportBadge: {
+    marginTop: 14,
+    backgroundColor: "#F2FBF7",
+    borderRadius: 14,
+    padding: 10,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  reportBadgeText: {
+    marginLeft: 7,
+    color: Colors.success,
+    fontWeight: "900",
+    fontSize: 12,
   },
   actionButton: {
     marginTop: 20,
@@ -379,5 +657,78 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "900",
     fontSize: 15,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(11, 27, 43, 0.45)",
+    justifyContent: "center",
+    padding: 24,
+  },
+  modalCard: {
+    backgroundColor: "#fff",
+    borderRadius: 28,
+    padding: 22,
+  },
+  closeButton: {
+    position: "absolute",
+    top: 16,
+    right: 16,
+    zIndex: 2,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: "900",
+    color: "#0B1B2B",
+  },
+  modalText: {
+    marginTop: 8,
+    color: "#6B7C93",
+    lineHeight: 20,
+    fontWeight: "600",
+  },
+  photoBox: {
+    marginTop: 18,
+    minHeight: 180,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "#DDEFE6",
+    backgroundColor: "#F5F8FA",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  photo: {
+    width: "100%",
+    height: 220,
+  },
+  photoText: {
+    marginTop: 10,
+    color: "#6B7C93",
+    fontWeight: "900",
+  },
+  completeButton: {
+    marginTop: 16,
+    backgroundColor: Colors.success,
+    borderRadius: 18,
+    paddingVertical: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  completeButtonText: {
+    marginLeft: 8,
+    color: "#fff",
+    fontWeight: "900",
+  },
+  cancelButton: {
+    marginTop: 10,
+    backgroundColor: "#F2F6F8",
+    borderRadius: 18,
+    paddingVertical: 15,
+    alignItems: "center",
+  },
+  cancelButtonText: {
+    color: "#6B7C93",
+    fontWeight: "900",
   },
 });

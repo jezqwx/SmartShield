@@ -1,175 +1,372 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import {
+  Building2,
+  CheckCircle2,
+  Database,
+  PlayCircle,
+  RefreshCcw,
+  Server,
+  ShieldCheck,
+  Smartphone,
+  User,
+} from "lucide-react-native";
 
 import { api, API_URL } from "../api/client";
-import PressableScale from "../components/PressableScale";
-import ToastMessage from "../components/ToastMessage";
 import Colors from "../theme/colors";
 
-type StatusResponse = {
-  status: string;
-  project: string;
-};
-
 export default function ProfileScreen() {
-  const [status, setStatus] = useState<StatusResponse | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [backendStatus, setBackendStatus] = useState("Не проверено");
+  const [notice, setNotice] = useState("");
 
-  const checkBackend = useCallback(async () => {
-    setChecking(true);
+  const checkBackend = async () => {
     try {
-      setError(null);
-      const response = await api.get<StatusResponse>("/");
-      setStatus(response.data);
-    } catch (err) {
-      setError("Backend недоступен");
-      setStatus(null);
-    } finally {
-      setChecking(false);
+      const response = await api.get("/");
+      if (response.data?.status === "ok") {
+        setBackendStatus("Backend работает");
+        setNotice("Соединение с FastAPI успешно.");
+      } else {
+        setBackendStatus("Ответ получен");
+        setNotice("Backend ответил, но формат отличается.");
+      }
+    } catch (e) {
+      setBackendStatus("Backend недоступен");
+      setNotice("Проверьте Docker и API_URL.");
     }
-  }, []);
+  };
 
-  const resetDemo = useCallback(async () => {
-    setChecking(true);
+  const restartDemo = async () => {
     try {
-      setError(null);
       await api.post("/seed");
       await api.post("/simulator/generate", null, {
         params: { scenario: "normal" },
       });
-      setToast("Демо данные обновлены");
-      setTimeout(() => setToast(null), 2000);
-    } catch (err) {
-      setError("Не удалось обновить демо данные");
-    } finally {
-      setChecking(false);
+      setNotice("Демо-данные обновлены.");
+    } catch (e) {
+      setNotice("Не удалось обновить демо-данные.");
     }
-  }, []);
-
-  useEffect(() => {
-    checkBackend();
-  }, [checkBackend]);
+  };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>EcoWatt Shield</Text>
-          <View style={styles.demoBadge}>
-            <Text style={styles.demoBadgeText}>DEMO MODE</Text>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <View style={styles.headerCard}>
+        <View style={styles.demoBadge}>
+          <ShieldCheck color="#fff" size={15} />
+          <Text style={styles.demoBadgeText}>DEMO MODE</Text>
+        </View>
+
+        <View style={styles.avatar}>
+          <User color="#fff" size={30} />
+        </View>
+
+        <Text style={styles.title}>EcoWatt Shield</Text>
+        <Text style={styles.subtitle}>
+          B2B MVP для контроля коммунальных ресурсов
+        </Text>
+
+        <View style={styles.companyCard}>
+          <Building2 color={Colors.success} size={22} />
+          <View style={styles.companyTextBlock}>
+            <Text style={styles.companyLabel}>Демо-компания</Text>
+            <Text style={styles.companyName}>EcoWatt Demo TOO</Text>
           </View>
         </View>
-        <Text style={styles.subtitle}>B2B MVP</Text>
-        <Text style={styles.item}>Компания: EcoWatt Demo TOO</Text>
-        <Text style={styles.item}>URL backend: {API_URL}</Text>
-        <Text style={styles.item}>
-          Статус backend: {status ? status.status : "offline"}
-        </Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <PressableScale style={styles.button} onPress={checkBackend} disabled={checking}>
-          <Text style={styles.buttonText}>
-            {checking ? "Проверяем..." : "Проверить backend"}
+      </View>
+
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+      <View style={styles.statusCard}>
+        <View style={styles.statusRow}>
+          <View style={styles.statusIcon}>
+            <Server color={Colors.success} size={22} />
+          </View>
+          <View style={styles.statusInfo}>
+            <Text style={styles.statusTitle}>Backend status</Text>
+            <Text style={styles.statusText}>{backendStatus}</Text>
+          </View>
+        </View>
+
+        <View style={styles.urlBox}>
+          <Database color="#8BA0B8" size={16} />
+          <Text style={styles.urlText}>{API_URL}</Text>
+        </View>
+
+        <Pressable style={styles.primaryButton} onPress={checkBackend}>
+          <CheckCircle2 color="#fff" size={18} />
+          <Text style={styles.primaryButtonText}>Проверить backend</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.demoCard}>
+        <View style={styles.demoHeader}>
+          <PlayCircle color={Colors.success} size={24} />
+          <Text style={styles.demoTitle}>Сценарий демонстрации</Text>
+        </View>
+
+        <DemoStep number="1" text="Откройте Главную и посмотрите расходы в тенге" />
+        <DemoStep number="2" text="Нажмите «Смоделировать аварию»" />
+        <DemoStep number="3" text="Перейдите в Заявки и инциденты" />
+        <DemoStep number="4" text="Откройте Аналитику и покажите рекомендации" />
+        <DemoStep number="5" text="Перейдите в Объекты и откройте техкарту" />
+
+        <Pressable style={styles.secondaryButton} onPress={restartDemo}>
+          <RefreshCcw color={Colors.success} size={18} />
+          <Text style={styles.secondaryButtonText}>Перезапустить демо</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.infoCard}>
+        <Smartphone color={Colors.primary} size={22} />
+        <View style={styles.infoTextBlock}>
+          <Text style={styles.infoTitle}>Expo Go</Text>
+          <Text style={styles.infoText}>
+            Приложение тестируется через QR-код. Для телефона API_URL должен быть
+            IP компьютера, а не localhost.
           </Text>
-        </PressableScale>
-        <PressableScale
-          style={[styles.button, styles.resetButton]}
-          onPress={resetDemo}
-          disabled={checking}
-        >
-          <Text style={styles.buttonText}>Перезапустить демо</Text>
-        </PressableScale>
+        </View>
       </View>
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Сценарий демонстрации</Text>
-        <Text style={styles.step}>1. Откройте Главную</Text>
-        <Text style={styles.step}>2. Нажмите “Смоделировать аварию”</Text>
-        <Text style={styles.step}>3. Перейдите в Уведомления</Text>
-        <Text style={styles.step}>4. Откройте Аналитику</Text>
-        <Text style={styles.step}>5. Посмотрите рекомендации</Text>
-        <Text style={styles.step}>6. Откройте объект</Text>
+    </ScrollView>
+  );
+}
+
+function DemoStep({ number, text }: { number: string; text: string }) {
+  return (
+    <View style={styles.stepRow}>
+      <View style={styles.stepNumber}>
+        <Text style={styles.stepNumberText}>{number}</Text>
       </View>
-      <ToastMessage visible={!!toast} message={toast || ""} type="success" />
+      <Text style={styles.stepText}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  page: {
     flex: 1,
-    backgroundColor: Colors.background,
-    padding: 20,
+    backgroundColor: "#EEF9F3",
   },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 20,
-    shadowColor: "#0B1B2B",
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-    marginBottom: 12,
+  content: {
+    padding: 18,
+    paddingBottom: 110,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: Colors.text,
-  },
-  titleRow: {
-    flexDirection: "row",
+  headerCard: {
+    backgroundColor: "#083F36",
+    borderRadius: 30,
+    padding: 22,
     alignItems: "center",
-    // gap: 10,
+    marginBottom: 16,
   },
   demoBadge: {
-    backgroundColor: Colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.success,
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    alignSelf: "flex-start",
   },
   demoBadgeText: {
+    marginLeft: 6,
     color: "#fff",
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.6,
+    fontWeight: "900",
+    fontSize: 11,
+  },
+  avatar: {
+    width: 82,
+    height: 82,
+    borderRadius: 28,
+    backgroundColor: Colors.success,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 22,
+    marginBottom: 14,
+  },
+  title: {
+    color: "#fff",
+    fontSize: 28,
+    fontWeight: "900",
   },
   subtitle: {
-    fontSize: 14,
-    color: Colors.muted,
-    marginTop: 4,
+    marginTop: 6,
+    color: "#CFECE3",
+    textAlign: "center",
+    fontWeight: "600",
   },
-  item: {
-    marginTop: 12,
-    color: Colors.text,
+  companyCard: {
+    marginTop: 20,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderRadius: 22,
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
   },
-  error: {
-    marginTop: 10,
-    color: Colors.danger,
+  companyTextBlock: {
+    marginLeft: 12,
   },
-  button: {
-    marginTop: 16,
-    backgroundColor: Colors.primary,
-    paddingVertical: 12,
-    borderRadius: 14,
+  companyLabel: {
+    color: "#CFECE3",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  companyName: {
+    color: "#fff",
+    marginTop: 3,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  notice: {
+    backgroundColor: "#EAF2FF",
+    color: Colors.primary,
+    padding: 12,
+    borderRadius: 16,
+    marginBottom: 14,
+    fontWeight: "700",
+  },
+  statusCard: {
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    padding: 18,
+    marginBottom: 14,
+  },
+  statusRow: {
+    flexDirection: "row",
     alignItems: "center",
   },
-  resetButton: {
-    backgroundColor: Colors.warning,
-    marginTop: 10,
+  statusIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: "#F2FBF7",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
   },
-  buttonText: {
+  statusInfo: {
+    flex: 1,
+  },
+  statusTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0B1B2B",
+  },
+  statusText: {
+    marginTop: 4,
+    color: "#6B7C93",
+    fontWeight: "700",
+  },
+  urlBox: {
+    marginTop: 16,
+    backgroundColor: "#F5F8FA",
+    borderRadius: 16,
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  urlText: {
+    marginLeft: 8,
+    color: "#6B7C93",
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  primaryButton: {
+    marginTop: 16,
+    backgroundColor: Colors.success,
+    borderRadius: 18,
+    paddingVertical: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryButtonText: {
+    marginLeft: 8,
     color: "#fff",
-    fontWeight: "700",
+    fontWeight: "900",
   },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: Colors.text,
-    marginBottom: 8,
+  demoCard: {
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    padding: 18,
+    marginBottom: 14,
   },
-  step: {
-    color: Colors.muted,
-    marginBottom: 6,
+  demoHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  demoTitle: {
+    marginLeft: 9,
+    fontSize: 18,
+    fontWeight: "900",
+    color: "#0B1B2B",
+  },
+  stepRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginBottom: 13,
+  },
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#DFF8EC",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  stepNumberText: {
+    color: Colors.success,
+    fontWeight: "900",
+  },
+  stepText: {
+    flex: 1,
+    color: "#6B7C93",
+    fontWeight: "700",
+    lineHeight: 20,
+  },
+  secondaryButton: {
+    marginTop: 8,
+    backgroundColor: "#F2FBF7",
+    borderRadius: 18,
+    paddingVertical: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#CFEFE1",
+  },
+  secondaryButtonText: {
+    marginLeft: 8,
+    color: Colors.success,
+    fontWeight: "900",
+  },
+  infoCard: {
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    padding: 18,
+    flexDirection: "row",
+    borderWidth: 1,
+    borderColor: "#DDEFE6",
+  },
+  infoTextBlock: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  infoTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0B1B2B",
+  },
+  infoText: {
+    marginTop: 6,
+    color: "#6B7C93",
+    lineHeight: 20,
+    fontWeight: "600",
   },
 });

@@ -1,323 +1,435 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React from "react";
 import {
-  FlatList,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import {
+  BarChart3,
+  Brain,
+  CheckCircle2,
+  Droplet,
+  Flame,
+  Lightbulb,
+  TrendingDown,
+  Zap,
+} from "lucide-react-native";
 
-import { api } from "../api/client";
-import EmptyState from "../components/EmptyState";
-import ErrorView from "../components/ErrorView";
-import FadeInView from "../components/FadeInView";
-import LoadingView from "../components/LoadingView";
-import PressableScale from "../components/PressableScale";
-import StatusChip from "../components/StatusChip";
-import ToastMessage from "../components/ToastMessage";
 import Colors from "../theme/colors";
 
-type RecommendationItem = {
-  id: number;
-  title: string;
-  description: string;
-  estimated_saving_kzt: number;
-  priority: string;
-  status: string;
-};
-
-const formatKzt = (value: number) =>
-  `${Math.round(value).toLocaleString("ru-RU")} ₸`;
+const recommendations = [
+  {
+    title: "Проверить водяной узел",
+    description:
+      "Система обнаружила ночной расход воды. Возможна скрытая утечка.",
+    saving: "38 000 ₸",
+    priority: "Высокий",
+    icon: <Droplet color={Colors.info} size={22} />,
+  },
+  {
+    title: "Отключать оборудование после закрытия",
+    description:
+      "Кухонная линия продолжает потреблять энергию после окончания смены.",
+    saving: "72 000 ₸",
+    priority: "Высокий",
+    icon: <Zap color={Colors.warning} size={22} />,
+  },
+  {
+    title: "Снизить яркость холлов",
+    description:
+      "Уменьшение яркости на 15% в дневное время снизит расход без потери комфорта.",
+    saving: "45 000 ₸",
+    priority: "Средний",
+    icon: <Lightbulb color={Colors.success} size={22} />,
+  },
+];
 
 export default function AnalyticsScreen() {
-  const [data, setData] = useState<RecommendationItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.title}>Аналитика</Text>
+          <Text style={styles.subtitle}>
+            Поиск скрытых пожирателей ресурсов
+          </Text>
+        </View>
 
-  const loadRecommendations = useCallback(async () => {
-    setLoading(true);
-    try {
-      setError(null);
-      const response = await api.get<RecommendationItem[]>("/recommendations");
-      setData(response.data);
-    } catch (err) {
-      setError("Не удалось загрузить рекомендации");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+        <View style={styles.headerIcon}>
+          <BarChart3 color={Colors.success} size={24} />
+        </View>
+      </View>
 
-  useEffect(() => {
-    loadRecommendations();
-  }, [loadRecommendations]);
+      <View style={styles.resultCard}>
+        <View style={styles.resultTop}>
+          <View>
+            <Text style={styles.resultLabel}>Потенциальная экономия</Text>
+            <Text style={styles.resultValue}>155 000 ₸</Text>
+          </View>
 
-  const totalSaving = useMemo(
-    () => data.reduce((sum, item) => sum + item.estimated_saving_kzt, 0),
-    [data]
+          <View style={styles.resultIcon}>
+            <TrendingDown color="#fff" size={26} />
+          </View>
+        </View>
+
+        <Text style={styles.resultText}>
+          Система нашла 3 зоны перерасхода. Если применить рекомендации,
+          объект может снизить расходы на 12–18%.
+        </Text>
+      </View>
+
+      <View style={styles.chartCard}>
+        <Text style={styles.chartTitle}>Расход по категориям</Text>
+
+        <ChartRow label="Электричество" value="58%" color={Colors.warning} />
+        <ChartRow label="Вода" value="27%" color={Colors.info} />
+        <ChartRow label="Отопление" value="15%" color={Colors.success} />
+      </View>
+
+      <View style={styles.aiCard}>
+        <View style={styles.aiIcon}>
+          <Brain color="#fff" size={25} />
+        </View>
+        <View style={styles.aiTextBlock}>
+          <Text style={styles.aiTitle}>AI-рекомендации</Text>
+          <Text style={styles.aiText}>
+            Система анализирует поведение объекта и предлагает действия,
+            которые дают прямую экономию в тенге.
+          </Text>
+        </View>
+      </View>
+
+      <Text style={styles.sectionTitle}>Рекомендации</Text>
+
+      {recommendations.map((item, index) => (
+        <View key={index} style={styles.recommendationCard}>
+          <View style={styles.recommendationTop}>
+            <View style={styles.recIcon}>{item.icon}</View>
+
+            <View style={styles.recContent}>
+              <Text style={styles.recTitle}>{item.title}</Text>
+              <Text style={styles.recDescription}>{item.description}</Text>
+            </View>
+          </View>
+
+          <View style={styles.recFooter}>
+            <View>
+              <Text style={styles.savingLabel}>Экономия</Text>
+              <Text style={styles.savingValue}>{item.saving}</Text>
+            </View>
+
+            <View style={styles.priorityChip}>
+              <Text style={styles.priorityText}>{item.priority}</Text>
+            </View>
+          </View>
+
+          <Pressable style={styles.applyButton}>
+            <CheckCircle2 color="#fff" size={18} />
+            <Text style={styles.applyButtonText}>Применить рекомендацию</Text>
+          </Pressable>
+        </View>
+      ))}
+
+      <View style={styles.ecoCard}>
+        <View style={styles.ecoIcon}>
+          <Flame color="#fff" size={22} />
+        </View>
+
+        <View>
+          <Text style={styles.ecoTitle}>Результат месяца</Text>
+          <Text style={styles.ecoText}>
+            Уже сэкономлено 128 400 ₸ и снижено CO₂ на 15 кг.
+          </Text>
+        </View>
+      </View>
+    </ScrollView>
   );
+}
 
-  const priorityStatus = (priority: string) => {
-    if (priority === "high") return "critical";
-    if (priority === "medium") return "warning";
-    return "normal";
-  };
-
-  const priorityLabel = (priority: string) => {
-    if (priority === "high") return "Высокий";
-    if (priority === "medium") return "Средний";
-    return "Низкий";
-  };
-
-  const statusLabel = (status: string) => {
-    if (status === "new") return "Новая";
-    if (status === "in_progress") return "В работе";
-    if (status === "done") return "Выполнено";
-    return "Активна";
-  };
-
-  const applyRecommendation = () => {
-    setToast("Рекомендация применена в демо-режиме.");
-    setTimeout(() => setToast(null), 2000);
-  };
-
-  if (loading && data.length === 0) {
-    return <LoadingView />;
-  }
-
-  if (!loading && error && data.length === 0) {
-    return <ErrorView message={error} onRetry={loadRecommendations} />;
-  }
+function ChartRow({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: string;
+  color: string;
+}) {
+  const percent = Number(value.replace("%", ""));
 
   return (
-    <View style={styles.container}>
-      <FlatList
-        data={data}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <Text style={styles.title}>Аналитика</Text>
-            <Text style={styles.subtitle}>Пожиратели ресурсов</Text>
-            <View style={styles.aiCard}>
-              <Text style={styles.aiTitle}>AI-рекомендации</Text>
-              <Text style={styles.aiText}>
-                Система ищет скрытых пожирателей ресурсов и считает потенциальную
-                экономию.
-              </Text>
-            </View>
-            <View style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Потенциальная экономия</Text>
-              <Text style={styles.kpiValue}>{formatKzt(totalSaving)}</Text>
-              <Text style={styles.kpiHint}>
-                Итог по всем рекомендациям
-              </Text>
-            </View>
-          </View>
-        }
-        ListEmptyComponent={
-          <EmptyState
-            title="Нет рекомендаций"
-            description="Сценарии симуляции создадут подсказки"
-          />
-        }
-        renderItem={({ item, index }) => (
-          <FadeInView delay={120 + index * 40}>
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>{item.title}</Text>
-                <StatusChip
-                  status={priorityStatus(item.priority)}
-                  label={priorityLabel(item.priority)}
-                />
-              </View>
-              <Text style={styles.cardDescription}>{item.description}</Text>
-              <View style={styles.row}>
-                <Text style={styles.label}>Экономия:</Text>
-                <Text style={styles.valueAccent}>
-                  {formatKzt(item.estimated_saving_kzt)}
-                </Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.label}>Приоритет:</Text>
-                <Text style={styles.value}>{priorityLabel(item.priority)}</Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.label}>Статус:</Text>
-                <Text style={styles.value}>{statusLabel(item.status)}</Text>
-              </View>
-              <View style={styles.actionRow}>
-                <Text style={styles.actionHint}>Готово к демо-применению</Text>
-                <PressableScale
-                  style={styles.actionButton}
-                  onPress={applyRecommendation}
-                >
-                  <Text style={styles.actionButtonText}>Применить</Text>
-                </PressableScale>
-              </View>
-            </View>
-          </FadeInView>
-        )}
-        ListFooterComponent={
-          <View style={styles.resultCard}>
-            <Text style={styles.resultTitle}>Результат</Text>
-            <Text style={styles.resultValue}>Вы сэкономили: 128 400 ₸</Text>
-            <Text style={styles.resultValue}>Снижение: 12%</Text>
-            <Text style={styles.resultValue}>CO₂: -15 кг</Text>
-            <Text style={styles.resultText}>
-              Система помогла избежать потерь и оптимизировать расходы
-            </Text>
-          </View>
-        }
-      />
-      <ToastMessage visible={!!toast} message={toast || ""} type="success" />
+    <View style={styles.chartRow}>
+      <View style={styles.chartHeader}>
+        <Text style={styles.chartLabel}>{label}</Text>
+        <Text style={styles.chartValue}>{value}</Text>
+      </View>
+
+      <View style={styles.track}>
+        <View
+          style={[
+            styles.fill,
+            {
+              width: `${percent}%`,
+              backgroundColor: color,
+            },
+          ]}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  page: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: "#EEF9F3",
   },
-  list: {
-    padding: 20,
+  content: {
+    padding: 18,
+    paddingBottom: 110,
   },
   header: {
-    marginBottom: 16,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 18,
   },
   title: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: Colors.text,
+    fontSize: 30,
+    fontWeight: "900",
+    color: "#063F35",
   },
   subtitle: {
-    color: Colors.muted,
-    marginTop: 4,
-    marginBottom: 12,
-  },
-  aiCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: 12,
-  },
-  aiTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: Colors.text,
-  },
-  aiText: {
-    color: Colors.muted,
-    marginTop: 8,
-  },
-  kpiCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  kpiLabel: {
-    fontSize: 12,
-    color: Colors.muted,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  kpiValue: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: Colors.success,
-    marginTop: 8,
-  },
-  kpiHint: {
-    color: Colors.muted,
     marginTop: 6,
-  },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: "#0B1B2B",
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: Colors.text,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  cardDescription: {
-    color: Colors.muted,
-    marginTop: 6,
-  },
-  row: {
-    flexDirection: "row",
-    marginTop: 8,
-  },
-  label: {
-    color: Colors.muted,
-    width: 90,
-  },
-  value: {
-    color: Colors.text,
+    color: "#5E7A8E",
     fontWeight: "600",
   },
-  valueAccent: {
-    color: Colors.success,
-    fontWeight: "700",
-  },
-  actionRow: {
-    marginTop: 12,
-    flexDirection: "row",
-    justifyContent: "space-between",
+  headerIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: "#fff",
     alignItems: "center",
-  },
-  actionHint: {
-    color: Colors.muted,
-    fontSize: 12,
-  },
-  actionButton: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  actionButtonText: {
-    color: "#fff",
-    fontWeight: "700",
+    justifyContent: "center",
   },
   resultCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginTop: 8,
-    marginBottom: 24,
+    backgroundColor: "#083F36",
+    borderRadius: 28,
+    padding: 22,
+    marginBottom: 16,
   },
-  resultTitle: {
-    fontSize: 16,
+  resultTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  resultLabel: {
+    color: "#CFECE3",
     fontWeight: "700",
-    color: Colors.text,
-    marginBottom: 8,
   },
   resultValue: {
-    color: Colors.text,
-    fontWeight: "600",
-    marginBottom: 6,
+    marginTop: 8,
+    color: "#fff",
+    fontSize: 34,
+    fontWeight: "900",
+  },
+  resultIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: Colors.success,
+    alignItems: "center",
+    justifyContent: "center",
   },
   resultText: {
+    marginTop: 16,
+    color: "#DDF7EF",
+    lineHeight: 21,
+    fontWeight: "600",
+  },
+  chartCard: {
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    padding: 18,
+    marginBottom: 16,
+  },
+  chartTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0B1B2B",
+    marginBottom: 14,
+  },
+  chartRow: {
+    marginBottom: 14,
+  },
+  chartHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 7,
+  },
+  chartLabel: {
+    color: "#6B7C93",
+    fontWeight: "800",
+  },
+  chartValue: {
+    color: "#0B1B2B",
+    fontWeight: "900",
+  },
+  track: {
+    height: 9,
+    backgroundColor: "#E5EDF4",
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  fill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  aiCard: {
+    flexDirection: "row",
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    padding: 18,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: "#DDEFE6",
+  },
+  aiIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: "#7657F5",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+  },
+  aiTextBlock: {
+    flex: 1,
+  },
+  aiTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0B1B2B",
+  },
+  aiText: {
     marginTop: 6,
-    color: Colors.muted,
+    color: "#6B7C93",
+    lineHeight: 19,
+    fontWeight: "600",
+  },
+  sectionTitle: {
+    marginBottom: 12,
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#063F35",
+  },
+  recommendationCard: {
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    padding: 18,
+    marginBottom: 14,
+    shadowColor: "#0B1B2B",
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 3,
+  },
+  recommendationTop: {
+    flexDirection: "row",
+  },
+  recIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: "#F2FBF7",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  recContent: {
+    flex: 1,
+  },
+  recTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0B1B2B",
+  },
+  recDescription: {
+    marginTop: 7,
+    color: "#6B7C93",
+    lineHeight: 20,
+    fontWeight: "600",
+  },
+  recFooter: {
+    marginTop: 16,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  savingLabel: {
+    color: "#6B7C93",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  savingValue: {
+    marginTop: 3,
+    fontSize: 22,
+    fontWeight: "900",
+    color: Colors.success,
+  },
+  priorityChip: {
+    backgroundColor: "#FFF4E8",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  priorityText: {
+    color: Colors.warning,
+    fontWeight: "900",
+    fontSize: 12,
+  },
+  applyButton: {
+    marginTop: 16,
+    backgroundColor: Colors.success,
+    borderRadius: 18,
+    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  applyButtonText: {
+    marginLeft: 8,
+    color: "#fff",
+    fontWeight: "900",
+  },
+  ecoCard: {
+    flexDirection: "row",
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    padding: 18,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: "#DDEFE6",
+  },
+  ecoIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: Colors.success,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+  },
+  ecoTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0B1B2B",
+  },
+  ecoText: {
+    marginTop: 6,
+    color: "#6B7C93",
+    fontWeight: "600",
+    lineHeight: 19,
   },
 });

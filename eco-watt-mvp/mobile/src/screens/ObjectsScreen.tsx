@@ -1,22 +1,29 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  FlatList,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { useIsFocused, useNavigation } from "@react-navigation/native";
+import {
+  AlertTriangle,
+  Building2,
+  ChevronRight,
+  Coffee,
+  Home,
+  MapPin,
+  Search,
+  Warehouse,
+  Zap,
+  Droplet,
+  Thermometer,
+} from "lucide-react-native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Building, Building2, Coffee, Home } from "lucide-react-native";
+import { useNavigation } from "@react-navigation/native";
 
-import { api } from "../api/client";
-import EmptyState from "../components/EmptyState";
-import ErrorView from "../components/ErrorView";
-import FadeInView from "../components/FadeInView";
-import LoadingView from "../components/LoadingView";
-import PressableScale from "../components/PressableScale";
-import StatusChip from "../components/StatusChip";
 import Colors from "../theme/colors";
+import { api } from "../api/client";
 import { ObjectsStackParamList } from "../navigation/AppNavigator";
 
 type ObjectItem = {
@@ -28,156 +35,399 @@ type ObjectItem = {
   monthly_budget_kzt: number;
 };
 
-type ObjectsNav = NativeStackNavigationProp<ObjectsStackParamList, "Objects">;
+type NavigationProp = NativeStackNavigationProp<
+  ObjectsStackParamList,
+  "Objects"
+>;
 
 const formatKzt = (value: number) =>
-  `${Math.round(value).toLocaleString("ru-RU")} ₸`;
+  `${Math.round(value || 0).toLocaleString("ru-RU")} ₸`;
 
-const statusLabel = (status: string) => {
+const getStatusLabel = (status: string) => {
   if (status === "critical") return "Авария";
   if (status === "warning") return "Внимание";
   return "Норма";
 };
 
-const objectIcon = (type: string) => {
-  if (type === "cafe") return <Coffee color={Colors.primary} size={18} />;
-  if (type === "office") return <Building2 color={Colors.primary} size={18} />;
-  if (type === "residential_complex") return <Home color={Colors.primary} size={18} />;
-  return <Building color={Colors.primary} size={18} />;
+const getStatusColor = (status: string) => {
+  if (status === "critical") return Colors.danger;
+  if (status === "warning") return Colors.warning;
+  return Colors.success;
+};
+
+const getIcon = (type: string, status: string) => {
+  const color = getStatusColor(status);
+
+  if (type === "cafe") return <Coffee color={color} size={22} />;
+  if (type === "office") return <Building2 color={color} size={22} />;
+  if (type === "warehouse") return <Warehouse color={color} size={22} />;
+  if (type === "residential_complex") return <Home color={color} size={22} />;
+
+  return <Building2 color={color} size={22} />;
 };
 
 export default function ObjectsScreen() {
-  const navigation = useNavigation<ObjectsNav>();
-  const isFocused = useIsFocused();
-  const [data, setData] = useState<ObjectItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const navigation = useNavigation<NavigationProp>();
+  const [objects, setObjects] = useState<ObjectItem[]>([]);
+  const [notice, setNotice] = useState("");
 
-  const loadObjects = useCallback(async () => {
-    setLoading(true);
+  const loadObjects = async () => {
     try {
-      setError(null);
       const response = await api.get<ObjectItem[]>("/objects");
-      setData(response.data);
-    } catch (err) {
-      setError("Не удалось загрузить объекты");
-    } finally {
-      setLoading(false);
+      setObjects(response.data);
+    } catch (e) {
+      setNotice("Не удалось загрузить объекты. Проверьте backend.");
     }
-  }, []);
+  };
 
   useEffect(() => {
-    if (isFocused) {
-      loadObjects();
-    }
-  }, [isFocused, loadObjects]);
+    loadObjects();
+  }, []);
 
-  if (loading && data.length === 0) {
-    return <LoadingView />;
-  }
-
-  if (!loading && error && data.length === 0) {
-    return <ErrorView message={error} onRetry={loadObjects} />;
-  }
+  const criticalCount = objects.filter((item) => item.status === "critical").length;
+  const warningCount = objects.filter((item) => item.status === "warning").length;
 
   return (
-    <View style={styles.container}>
-      <FlatList
-        data={data}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <EmptyState
-            title="Нет объектов"
-            description="Сначала создайте demo данные через seed"
-          />
-        }
-        renderItem={({ item, index }) => (
-          <FadeInView delay={80 + index * 40}>
-            <PressableScale
-              style={styles.card}
-              onPress={() =>
-                navigation.navigate("ObjectDetail", { objectId: item.id, name: item.name })
-              }
-            >
-              <View style={styles.cardHeader}>
-                <View style={styles.titleRow}>
-                  <View style={styles.iconWrap}>{objectIcon(item.object_type)}</View>
-                  <Text style={styles.cardTitle}>{item.name}</Text>
-                </View>
-                <StatusChip status={item.status} label={statusLabel(item.status)} />
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.title}>Объекты</Text>
+          <Text style={styles.subtitle}>
+            Мониторинг зданий, складов и бизнес-точек
+          </Text>
+        </View>
+
+        <View style={styles.searchButton}>
+          <Search color={Colors.success} size={22} />
+        </View>
+      </View>
+
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+      <View style={styles.summaryCard}>
+        <View>
+          <Text style={styles.summaryLabel}>Всего объектов</Text>
+          <Text style={styles.summaryValue}>{objects.length}</Text>
+        </View>
+
+        <View style={styles.summaryDivider} />
+
+        <View>
+          <Text style={styles.summaryLabel}>Требуют внимания</Text>
+          <Text style={[styles.summaryValue, { color: Colors.warning }]}>
+            {criticalCount + warningCount}
+          </Text>
+        </View>
+      </View>
+
+      {objects.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>Нет объектов</Text>
+          <Text style={styles.emptyText}>
+            Нажмите POST /seed в Swagger, затем обновите экран.
+          </Text>
+        </View>
+      ) : null}
+
+      {objects.map((item) => {
+        const color = getStatusColor(item.status);
+
+        return (
+          <Pressable
+            key={item.id}
+            style={[
+              styles.objectCard,
+              item.status !== "normal" && { borderColor: color },
+            ]}
+            onPress={() =>
+              navigation.navigate("ObjectDetail", {
+                objectId: item.id,
+                name: item.name,
+              })
+            }
+          >
+            <View style={styles.objectHeader}>
+              <View style={[styles.objectIcon, { backgroundColor: `${color}18` }]}>
+                {getIcon(item.object_type, item.status)}
               </View>
-              <Text style={styles.cardSubtitle}>{item.address}</Text>
-              <Text style={styles.budgetLine}>
+
+              <View style={styles.objectInfo}>
+                <View style={styles.objectTitleRow}>
+                  <Text style={styles.objectTitle}>{item.name}</Text>
+                  {item.status !== "normal" ? (
+                    <AlertTriangle color={color} size={17} />
+                  ) : null}
+                </View>
+
+                <Text style={styles.objectType}>{item.object_type}</Text>
+
+                <View style={styles.addressRow}>
+                  <MapPin color="#8BA0B8" size={14} />
+                  <Text style={styles.address}>{item.address}</Text>
+                </View>
+              </View>
+
+              <ChevronRight color="#9AAABD" size={20} />
+            </View>
+
+            <View style={styles.objectFooter}>
+              <View style={[styles.statusChip, { backgroundColor: `${color}18` }]}>
+                <Text style={[styles.statusText, { color }]}>
+                  {getStatusLabel(item.status)}
+                </Text>
+              </View>
+
+              <Text style={styles.budgetText}>
                 Бюджет: {formatKzt(item.monthly_budget_kzt)} / мес
               </Text>
-              <Text style={styles.tapHint}>Нажмите, чтобы открыть мониторинг</Text>
-            </PressableScale>
-          </FadeInView>
-        )}
-      />
+            </View>
+
+            <View style={styles.metricsRow}>
+              <Metric
+                icon={<Zap color={Colors.success} size={17} />}
+                value="220V"
+                status="normal"
+              />
+              <Metric
+                icon={<Droplet color={item.status === "critical" ? Colors.danger : Colors.info} size={17} />}
+                value={item.status === "critical" ? "Аномалия" : "Норма"}
+                status={item.status === "critical" ? "critical" : "normal"}
+              />
+              <Metric
+                icon={<Thermometer color={Colors.success} size={17} />}
+                value="+22°C"
+                status="normal"
+              />
+            </View>
+
+            <Text style={styles.tapHint}>
+              Нажмите, чтобы открыть техническую карту
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+function Metric({
+  icon,
+  value,
+  status,
+}: {
+  icon: React.ReactNode;
+  value: string;
+  status: "normal" | "critical";
+}) {
+  return (
+    <View
+      style={[
+        styles.metric,
+        status === "critical" && {
+          backgroundColor: "#FDECEC",
+          borderColor: "#FFC9C9",
+        },
+      ]}
+    >
+      {icon}
+      <Text
+        style={[
+          styles.metricText,
+          status === "critical" && { color: Colors.danger },
+        ]}
+      >
+        {value}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  page: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: "#EEF9F3",
   },
-  list: {
-    padding: 20,
+  content: {
+    padding: 18,
+    paddingBottom: 110,
   },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: "#0B1B2B",
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  cardHeader: {
+  header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
+    marginBottom: 18,
   },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    paddingRight: 12,
+  title: {
+    fontSize: 30,
+    fontWeight: "900",
+    color: "#063F35",
   },
-  iconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 12,
-    backgroundColor: "#EAF2FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: Colors.text,
-    flex: 1,
-    paddingRight: 12,
-  },
-  cardSubtitle: {
-    color: Colors.muted,
+  subtitle: {
     marginTop: 6,
-  },
-  budgetLine: {
-    marginTop: 10,
-    color: Colors.text,
+    color: "#5E7A8E",
     fontWeight: "600",
   },
-  tapHint: {
-    marginTop: 6,
-    color: Colors.muted,
+  searchButton: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notice: {
+    backgroundColor: "#EAF2FF",
+    color: Colors.primary,
+    padding: 12,
+    borderRadius: 16,
+    marginBottom: 14,
+    fontWeight: "700",
+  },
+  summaryCard: {
+    flexDirection: "row",
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    padding: 18,
+    marginBottom: 18,
+    alignItems: "center",
+    justifyContent: "space-around",
+    shadowColor: "#0B1B2B",
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 3,
+  },
+  summaryLabel: {
+    color: "#6B7C93",
+    fontWeight: "700",
     fontSize: 12,
+  },
+  summaryValue: {
+    marginTop: 6,
+    color: "#0B1B2B",
+    fontSize: 26,
+    fontWeight: "900",
+  },
+  summaryDivider: {
+    width: 1,
+    height: 42,
+    backgroundColor: "#E1EAF0",
+  },
+  emptyCard: {
+    backgroundColor: "#fff",
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontWeight: "900",
+    fontSize: 17,
+    color: "#0B1B2B",
+  },
+  emptyText: {
+    marginTop: 6,
+    color: "#6B7C93",
+  },
+  objectCard: {
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: "transparent",
+    shadowColor: "#0B1B2B",
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 3,
+  },
+  objectHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  objectIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  objectInfo: {
+    flex: 1,
+  },
+  objectTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  objectTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: "#0B1B2B",
+    marginRight: 6,
+  },
+  objectType: {
+    marginTop: 4,
+    color: "#6B7C93",
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  addressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
+  },
+  address: {
+    marginLeft: 5,
+    color: "#6B7C93",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  objectFooter: {
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  statusChip: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  budgetText: {
+    color: "#6B7C93",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  metricsRow: {
+    flexDirection: "row",
+    marginTop: 14,
+  },
+  metric: {
+    flex: 1,
+    minHeight: 54,
+    backgroundColor: "#F2FBF7",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#CFEFE1",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 8,
+  },
+  metricText: {
+    marginTop: 4,
+    color: Colors.success,
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  tapHint: {
+    marginTop: 12,
+    color: "#8BA0B8",
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

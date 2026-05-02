@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 import models
 from database import Base, engine
@@ -9,6 +10,8 @@ app = FastAPI()
 
 Base.metadata.create_all(bind=engine)
 
+
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 @app.get("/")
 def root():

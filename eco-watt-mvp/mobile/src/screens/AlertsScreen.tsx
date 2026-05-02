@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -24,6 +25,8 @@ import {
 import Colors from "../theme/colors";
 import { api } from "../api/client";
 
+type WorkStatus = "new" | "progress" | "done";
+
 type AlertItem = {
   id: number;
   object_id: number;
@@ -33,44 +36,26 @@ type AlertItem = {
   alert_type: string;
   is_read: boolean;
   created_at: string;
-};
-
-type WorkStatus = "new" | "progress" | "done";
-
-type IncidentItem = AlertItem & {
   work_status: WorkStatus;
-  photo_uri?: string;
-  completed_at?: string;
+  photo_before_uri?: string | null;
+  photo_after_uri?: string | null;
+  technician_comment?: string | null;
+  completed_at?: string | null;
 };
 
 export default function AlertsScreen() {
-  const [incidents, setIncidents] = useState<IncidentItem[]>([]);
+  const [incidents, setIncidents] = useState<AlertItem[]>([]);
   const [activeTab, setActiveTab] = useState<WorkStatus>("new");
   const [notice, setNotice] = useState("");
-  const [selectedIncident, setSelectedIncident] = useState<IncidentItem | null>(
-    null
-  );
-  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<AlertItem | null>(null);
+  const [photoBefore, setPhotoBefore] = useState<string | null>(null);
+  const [photoAfter, setPhotoAfter] = useState<string | null>(null);
+  const [comment, setComment] = useState("");
 
   const loadAlerts = async () => {
     try {
       const response = await api.get<AlertItem[]>("/alerts");
-
-      setIncidents((prev) => {
-        const oldMap = new Map(prev.map((item) => [item.id, item]));
-
-        return response.data.map((item) => {
-          const old = oldMap.get(item.id);
-
-          return {
-            ...item,
-            work_status: old?.work_status || "new",
-            photo_uri: old?.photo_uri,
-            completed_at: old?.completed_at,
-          };
-        });
-      });
-
+      setIncidents(response.data);
       setNotice("");
     } catch (e) {
       setNotice("Не удалось загрузить заявки. Проверьте backend.");
@@ -88,29 +73,36 @@ export default function AlertsScreen() {
   const counts = useMemo(() => {
     return {
       new: incidents.filter((item) => item.work_status === "new").length,
-      progress: incidents.filter((item) => item.work_status === "progress")
-        .length,
+      progress: incidents.filter((item) => item.work_status === "progress").length,
       done: incidents.filter((item) => item.work_status === "done").length,
     };
   }, [incidents]);
 
-  const acceptIncident = (id: number) => {
-    setIncidents((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, work_status: "progress" } : item
-      )
-    );
+  const acceptIncident = async (id: number) => {
+    try {
+      const response = await api.patch(`/alerts/${id}/status`, {
+        work_status: "progress",
+      });
 
-    setActiveTab("progress");
-    setNotice(`Заявка #${id} принята в работу.`);
+      setIncidents((prev) =>
+        prev.map((item) => (item.id === id ? response.data : item))
+      );
+
+      setActiveTab("progress");
+      setNotice(`Заявка #${id} принята в работу.`);
+    } catch (e) {
+      setNotice("Не удалось принять заявку в работу.");
+    }
   };
 
-  const openCompleteModal = (incident: IncidentItem) => {
+  const openCompleteModal = (incident: AlertItem) => {
     setSelectedIncident(incident);
-    setSelectedPhoto(incident.photo_uri || null);
+    setPhotoBefore(incident.photo_before_uri || null);
+    setPhotoAfter(incident.photo_after_uri || null);
+    setComment(incident.technician_comment || "");
   };
 
-  const pickPhoto = async () => {
+  const pickPhoto = async (type: "before" | "after") => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
@@ -124,40 +116,48 @@ export default function AlertsScreen() {
     });
 
     if (!result.canceled) {
-      setSelectedPhoto(result.assets[0].uri);
+      if (type === "before") {
+        setPhotoBefore(result.assets[0].uri);
+      } else {
+        setPhotoAfter(result.assets[0].uri);
+      }
     }
   };
 
-  const completeIncident = () => {
+  const completeIncident = async () => {
     if (!selectedIncident) return;
 
-    if (!selectedPhoto) {
-      setNotice("Сначала прикрепите фотоотчёт.");
+    if (!photoAfter) {
+      setNotice("Сначала прикрепите фото ПОСЛЕ.");
       return;
     }
 
-    setIncidents((prev) =>
-      prev.map((item) =>
-        item.id === selectedIncident.id
-          ? {
-              ...item,
-              work_status: "done",
-              photo_uri: selectedPhoto,
-              completed_at: new Date().toISOString(),
-            }
-          : item
-      )
-    );
+    try {
+      const response = await api.patch(`/alerts/${selectedIncident.id}/complete`, {
+        photo_before_uri: photoBefore,
+        photo_after_uri: photoAfter,
+        technician_comment: comment || "Заявка завершена в demo-режиме",
+      });
 
-    setNotice(`Заявка #${selectedIncident.id} завершена с фотоотчётом.`);
-    setSelectedIncident(null);
-    setSelectedPhoto(null);
-    setActiveTab("done");
+      setIncidents((prev) =>
+        prev.map((item) =>
+          item.id === selectedIncident.id ? response.data : item
+        )
+      );
+
+      setNotice(`Заявка #${selectedIncident.id} завершена с фотоотчётом.`);
+      closeModal();
+      setActiveTab("done");
+    } catch (e) {
+      setNotice("Не удалось завершить заявку.");
+    }
   };
 
-  const openReport = (incident: IncidentItem) => {
-    setSelectedIncident(incident);
-    setSelectedPhoto(incident.photo_uri || null);
+  const closeModal = () => {
+    setSelectedIncident(null);
+    setPhotoBefore(null);
+    setPhotoAfter(null);
+    setComment("");
   };
 
   return (
@@ -212,19 +212,19 @@ export default function AlertsScreen() {
             item={item}
             onAccept={() => acceptIncident(item.id)}
             onComplete={() => openCompleteModal(item)}
-            onReport={() => openReport(item)}
+            onReport={() => openCompleteModal(item)}
           />
         ))}
       </ScrollView>
 
       <CompleteModal
         incident={selectedIncident}
-        selectedPhoto={selectedPhoto}
-        onClose={() => {
-          setSelectedIncident(null);
-          setSelectedPhoto(null);
-        }}
+        photoBefore={photoBefore}
+        photoAfter={photoAfter}
+        comment={comment}
+        onClose={closeModal}
         onPickPhoto={pickPhoto}
+        onChangeComment={setComment}
         onComplete={completeIncident}
       />
     </View>
@@ -266,7 +266,7 @@ function IncidentCard({
   onComplete,
   onReport,
 }: {
-  item: IncidentItem;
+  item: AlertItem;
   onAccept: () => void;
   onComplete: () => void;
   onReport: () => void;
@@ -335,7 +335,7 @@ function IncidentCard({
         </Text>
       </View>
 
-      {item.work_status === "done" && item.photo_uri ? (
+      {item.work_status === "done" && item.photo_after_uri ? (
         <View style={styles.reportBadge}>
           <FileImage color={Colors.success} size={15} />
           <Text style={styles.reportBadgeText}>Фотоотчёт прикреплён</Text>
@@ -357,15 +357,21 @@ function IncidentCard({
 
 function CompleteModal({
   incident,
-  selectedPhoto,
+  photoBefore,
+  photoAfter,
+  comment,
   onClose,
   onPickPhoto,
+  onChangeComment,
   onComplete,
 }: {
-  incident: IncidentItem | null;
-  selectedPhoto: string | null;
+  incident: AlertItem | null;
+  photoBefore: string | null;
+  photoAfter: string | null;
+  comment: string;
   onClose: () => void;
-  onPickPhoto: () => void;
+  onPickPhoto: (type: "before" | "after") => void;
+  onChangeComment: (value: string) => void;
   onComplete: () => void;
 }) {
   const isDone = incident?.work_status === "done";
@@ -388,16 +394,29 @@ function CompleteModal({
               : "Заявка не выбрана"}
           </Text>
 
-          <Pressable style={styles.photoBox} onPress={onPickPhoto}>
-            {selectedPhoto ? (
-              <Image source={{ uri: selectedPhoto }} style={styles.photo} />
-            ) : (
-              <>
-                <FileImage color="#8BA0B8" size={34} />
-                <Text style={styles.photoText}>Прикрепить фотоотчёт</Text>
-              </>
-            )}
-          </Pressable>
+          <View style={styles.photoRow}>
+            <PhotoPickerBox
+              title="Фото ДО"
+              uri={photoBefore}
+              onPress={() => onPickPhoto("before")}
+            />
+
+            <PhotoPickerBox
+              title="Фото ПОСЛЕ"
+              uri={photoAfter}
+              onPress={() => onPickPhoto("after")}
+            />
+          </View>
+
+          <TextInput
+            value={comment}
+            onChangeText={onChangeComment}
+            placeholder="Комментарий техника"
+            placeholderTextColor="#8BA0B8"
+            multiline
+            editable={!isDone}
+            style={styles.commentInput}
+          />
 
           {!isDone ? (
             <Pressable style={styles.completeButton} onPress={onComplete}>
@@ -412,6 +431,29 @@ function CompleteModal({
         </View>
       </View>
     </Modal>
+  );
+}
+
+function PhotoPickerBox({
+  title,
+  uri,
+  onPress,
+}: {
+  title: string;
+  uri: string | null;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable style={styles.photoBoxSmall} onPress={onPress}>
+      {uri ? (
+        <Image source={{ uri }} style={styles.photoSmall} />
+      ) : (
+        <>
+          <FileImage color="#8BA0B8" size={28} />
+          <Text style={styles.photoText}>{title}</Text>
+        </>
+      )}
+    </Pressable>
   );
 }
 
@@ -686,25 +728,41 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: "600",
   },
-  photoBox: {
+  photoRow: {
+    flexDirection: "row",
     marginTop: 18,
-    minHeight: 180,
-    borderRadius: 22,
+  },
+  photoBoxSmall: {
+    flex: 1,
+    height: 150,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: "#DDEFE6",
     backgroundColor: "#F5F8FA",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+    marginRight: 8,
   },
-  photo: {
+  photoSmall: {
     width: "100%",
-    height: 220,
+    height: "100%",
   },
   photoText: {
     marginTop: 10,
     color: "#6B7C93",
     fontWeight: "900",
+    textAlign: "center",
+  },
+  commentInput: {
+    minHeight: 90,
+    backgroundColor: "#F5F8FA",
+    borderRadius: 18,
+    padding: 14,
+    marginTop: 14,
+    color: "#0B1B2B",
+    fontWeight: "700",
+    textAlignVertical: "top",
   },
   completeButton: {
     marginTop: 16,

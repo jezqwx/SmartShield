@@ -1,5 +1,5 @@
 from datetime import datetime
-
+from typing import Optional
 from pydantic import BaseModel
 
 
@@ -74,3 +74,13 @@ class DashboardResponse(BaseModel):
     objects_count: int
     active_alerts_count: int
     critical_alerts_count: int
+
+
+class AlertUpdateStatusRequest(BaseModel):
+    work_status: str
+
+
+class AlertCompleteRequest(BaseModel):
+    photo_before_uri: Optional[str] = None
+    photo_after_uri: Optional[str] = None
+    technician_comment: Optional[str] = None

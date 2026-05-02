@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Float, Text
 
 from database import Base
 
@@ -67,6 +67,11 @@ class Alert(Base):
     alert_type = Column(String(50), nullable=False)
     is_read = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    work_status = Column(String, default="new")
+    photo_before_uri = Column(String, nullable=True)
+    photo_after_uri = Column(String, nullable=True)
+    technician_comment = Column(Text, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
 
 
 class Recommendation(Base):

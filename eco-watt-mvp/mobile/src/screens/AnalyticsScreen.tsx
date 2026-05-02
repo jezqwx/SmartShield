@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -16,50 +16,36 @@ import {
   TrendingDown,
   Zap,
 } from "lucide-react-native";
+import { api } from "../api/client";
 
 import Colors from "../theme/colors";
 
-const recommendations = [
-  {
-    id: 1,
-    title: "Проверить водяной узел",
-    description:
-      "Система обнаружила ночной расход воды. Возможна скрытая утечка.",
-    saving: 38000,
-    priority: "Высокий",
-    iconType: "water",
-  },
-  {
-    id: 2,
-    title: "Отключать оборудование после закрытия",
-    description:
-      "Кухонная линия продолжает потреблять энергию после окончания смены.",
-    saving: 72000,
-    priority: "Высокий",
-    iconType: "electricity",
-  },
-  {
-    id: 3,
-    title: "Снизить яркость холлов",
-    description:
-      "Уменьшение яркости на 15% в дневное время снизит расход без потери комфорта.",
-    saving: 45000,
-    priority: "Средний",
-    iconType: "light",
-  },
-];
+type RecommendationItem = {
+  id: number;
+  object_id: number;
+  title: string;
+  description: string;
+  estimated_saving_kzt: number;
+  priority: string;
+  status: string;
+};
 
 const formatKzt = (value: number) =>
   `${Math.round(value).toLocaleString("ru-RU")} ₸`;
 
 export default function AnalyticsScreen() {
+  const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [appliedIds, setAppliedIds] = useState<number[]>([]);
   const [notice, setNotice] = useState("");
 
-  const totalSaving = recommendations.reduce((sum, item) => sum + item.saving, 0);
+  const totalSaving = recommendations.reduce(
+    (sum, item) => sum + item.estimated_saving_kzt,
+    0
+  );
+
   const appliedSaving = recommendations
     .filter((item) => appliedIds.includes(item.id))
-    .reduce((sum, item) => sum + item.saving, 0);
+    .reduce((sum, item) => sum + item.estimated_saving_kzt, 0);
 
   const applyRecommendation = (id: number, saving: number) => {
     if (appliedIds.includes(id)) {
@@ -70,6 +56,19 @@ export default function AnalyticsScreen() {
     setAppliedIds((prev) => [...prev, id]);
     setNotice(`Рекомендация применена. Потенциальная экономия: ${formatKzt(saving)}.`);
   };
+
+  const loadRecommendations = async () => {
+    try {
+      const response = await api.get<RecommendationItem[]>("/recommendations");
+      setRecommendations(response.data);
+    } catch (e) {
+      setNotice("Не удалось загрузить рекомендации.");
+    }
+  };
+
+  useEffect(() => {
+    loadRecommendations();
+  }, []);
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
@@ -154,7 +153,7 @@ export default function AnalyticsScreen() {
             <View style={styles.recFooter}>
               <View>
                 <Text style={styles.savingLabel}>Экономия</Text>
-                <Text style={styles.savingValue}>{formatKzt(item.saving)}</Text>
+                <Text style={styles.savingValue}>{formatKzt(item.estimated_saving_kzt)}</Text>
               </View>
 
               <View style={styles.priorityChip}>
@@ -164,7 +163,7 @@ export default function AnalyticsScreen() {
 
             <Pressable
               style={[styles.applyButton, applied && styles.appliedButton]}
-              onPress={() => applyRecommendation(item.id, item.saving)}
+              onPress={() => applyRecommendation(item.id, item.estimated_saving_kzt)}
             >
               <CheckCircle2 color="#fff" size={18} />
               <Text style={styles.applyButtonText}>
